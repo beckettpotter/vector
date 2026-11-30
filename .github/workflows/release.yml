@@ -168,7 +168,9 @@ jobs:
 
   macos:
     needs: [version, test]
-    runs-on: macos-15
+    # Intel Mac runner: the Apple-chip queue (macos-15) twice timed out with no
+    # free machine. The app is still built for both Apple-chip and Intel Macs.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
