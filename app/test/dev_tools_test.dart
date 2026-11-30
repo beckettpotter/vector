@@ -111,7 +111,10 @@ void main() {
     await tester.tap(find.byKey(const Key('openDevTools')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('startSample')));
-    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300))); // the real asset load
+    // The real asset load: wait until the simulation is playing (up to 10 s).
+    for (var i = 0; i < 200 && !s.link.isActive; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+    }
     await tester.pump();
     expect(find.text('SIMULATION: Sample flight'), findsOneWidget);
     expect(find.text('Stop simulation'), findsOneWidget);
@@ -119,7 +122,9 @@ void main() {
     expect(s.link.monitor.frameCount, greaterThan(0));
     expect(s.recorder.recording, isFalse);
     await tester.tap(find.text('Stop simulation'));
-    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100))); // let the stop finish
+    for (var i = 0; i < 200 && s.link.isActive; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50))); // let the stop finish
+    }
     await tester.pump();
     expect(s.link.isActive, isFalse);
     expect(find.text('SIMULATION: Sample flight'), findsNothing);

@@ -14,12 +14,12 @@ flutter test
 
 | Platform | Status | How |
 | --- | --- | --- |
-| Linux desktop | **Built and run** in a Linux cloud container (Ubuntu, virtual screen), driven by the simulator: HUD, track, recovery, history, export, replay, settings surviving a restart. **Not yet run on Beckett's Fedora machine.** | `flutter build linux --debug` |
+| Linux desktop | **Tested** (2026-11-30): the 2.1 Flatpak installed and used on Beckett's Fedora machine (themes, Dev tools, CSV picker) | GitHub release workflow; `flutter build linux --release` |
 | App tests | 60 tests pass (`flutter test`), including every protocol test vector, the sample-flight stats, and the byte-exact CSV | `python scripts/check.py` |
-| Android | **Not tested** | see below |
-| iPhone / iPad | **Not tested** (needs a Mac) | see below |
-| macOS | **Not tested** (needs a Mac) | see below |
-| Windows | **Not tested** (needs a Windows PC) | see below |
+| Android | **Tested** (2026-11-30): the signed APK installed and used on a Pixel 10 | GitHub release workflow |
+| iPhone / iPad | **Not available**: needs the paid Apple Developer Program | see below |
+| macOS | **Tested** (2026-11-30): the 2.1 `.dmg` installed and opened on a friend's Mac after the Gatekeeper step | GitHub release workflow (Intel runner, universal app) |
+| Windows | **Tested** (2026-11-30): installed and run on a Windows PC | GitHub release workflow (Inno Setup installer) |
 | Web (Chrome) | **Not supported yet**: flights are saved as files, which browsers cannot do; not tested | |
 
 Only move a platform to "tested" after someone has run it on a real device.

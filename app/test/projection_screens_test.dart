@@ -75,9 +75,12 @@ void main() {
           ]),
         ));
     expect(find.textContaining('No simulation imported yet'), findsOneWidget);
+    // Wait for the real file work to finish (up to 10 s; a busy build machine can be slow).
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('importProjection')));
-      await Future.delayed(const Duration(milliseconds: 300));
+      for (var i = 0; i < 200 && ps.items.isEmpty; i++) {
+        await Future.delayed(const Duration(milliseconds: 50));
+      }
     });
     await tester.pump();
     expect(picks, 1);
@@ -177,7 +180,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         theme: buildVectorTheme(),
         home: FlightDetailScreen(store: store, record: record, settings: AppSettings())));
-    for (var i = 0; i < 20 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty; i++) {
+    for (var i = 0; i < 200 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty; i++) {
       await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
     }
