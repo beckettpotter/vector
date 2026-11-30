@@ -45,6 +45,7 @@ class AppSettings extends ChangeNotifier {
       s._useLocation = _read(() => p.getBool('useLocation'), false);
       s._timeZone = _read(() => p.getString('timeZone'), chicagoZone);
       s._autoHideWarning = _read(() => p.getBool('autoHideWarning'), false);
+      s._themeId = _read(() => p.getString('themeId'), 'dark');
       s._address = _read(() => p.getString('address'), simulatorAddress);
       s._lastRocketName = _read(() => p.getString('lastRocketName'), '');
       s.profiles = _read(
@@ -160,6 +161,16 @@ class AppSettings extends ChangeNotifier {
     if (v == _autoHideWarning) return;
     _autoHideWarning = v;
     _save((p) => p.setBool('autoHideWarning', v));
+    notifyListeners();
+  }
+
+  /// Colour theme on this device ('dark' by default). An unknown id shows Dark.
+  String _themeId = 'dark';
+  String get themeId => _themeId;
+  set themeId(String v) {
+    if (v == _themeId) return;
+    _themeId = v;
+    _save((p) => p.setString('themeId', v));
     notifyListeners();
   }
 

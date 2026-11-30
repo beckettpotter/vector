@@ -14,6 +14,7 @@ import 'protocol/packet.dart';
 import 'settings.dart';
 import 'storage/flight_store.dart';
 import 'storage/recorder.dart';
+import 'theme_catalog.dart';
 
 /// Everything the screens share, created once at start-up.
 class Services {
@@ -25,6 +26,7 @@ class Services {
   final DeviceLocation location;
   final Projections projections;
   final Maps maps;
+  final ThemeCatalog themes;
 
   Services(
       {required this.link,
@@ -34,11 +36,13 @@ class Services {
       Checklist? checklist,
       DeviceLocation? location,
       Projections? projections,
-      Maps? maps})
+      Maps? maps,
+      ThemeCatalog? themes})
       : checklist = checklist ?? Checklist(),
         location = location ?? DeviceLocation(GeolocatorSource()),
         projections = projections ?? Projections(),
-        maps = maps ?? Maps() {
+        maps = maps ?? Maps(),
+        themes = themes ?? ThemeCatalog.builtIn() {
     // "From my location" time zone, only while location is on.
     this.location.addListener(() {
       settings.locationTimeZone = this.location.isOn ? this.location.timeZone : null;
@@ -66,6 +70,7 @@ class Services {
     await projections.load();
     final maps = Maps(store: MapPackStore(mapsFolderBeside(flights)));
     await maps.load();
+    final themes = await ThemeCatalog.load();
     var lastRocket = settings.lastRocketName;
     settings.addListener(() {
       if (settings.lastRocketName != lastRocket) projections.rocketChosen(lastRocket = settings.lastRocketName);
@@ -93,7 +98,8 @@ class Services {
         recorder: recorder,
         checklist: checklist,
         projections: projections,
-        maps: maps);
+        maps: maps,
+        themes: themes);
     services._watchLink();
     // Turned on before: start again without a prompt if still allowed.
     if (settings.useLocation) unawaited(services.location.start(ask: false));

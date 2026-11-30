@@ -82,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final hud = HudPanel(link: link, settings: s.settings, projections: s.projections);
 
     return Scaffold(
-      appBar: AppBar(title: Text('Vector', style: text.headlineMedium?.copyWith(color: VxColors.accent))),
+      appBar: AppBar(title: Text('Vector', style: text.headlineMedium?.copyWith(color: context.vx.accent))),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
@@ -116,7 +116,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     checklist: s.checklist,
                     location: s.location,
                     projections: s.projections,
-                    maps: s.maps),
+                    maps: s.maps,
+                    themes: s.themes),
                 2 => TrackView(link: link, location: s.location, maps: s.maps, settings: s.settings),
                 3 => RecoveryView(link: link, settings: s.settings, location: s.location),
                 4 => HistoryView(

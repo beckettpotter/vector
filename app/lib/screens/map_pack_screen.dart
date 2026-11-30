@@ -47,7 +47,8 @@ class _MapPackScreenState extends State<MapPackScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final dim = text.bodyMedium?.copyWith(color: VxColors.textDim);
+    final vx = context.vx;
+    final dim = text.bodyMedium?.copyWith(color: vx.secondary);
     return Scaffold(
       appBar: AppBar(title: const Text('Map for the field')),
       body: ListenableBuilder(
@@ -129,13 +130,13 @@ class _MapPackScreenState extends State<MapPackScreen> {
                       : null,
                 ),
               ),
-            if (m.message != null) Text(m.message!, style: text.bodyLarge?.copyWith(color: VxColors.accent)),
+            if (m.message != null) Text(m.message!, style: text.bodyLarge?.copyWith(color: vx.accent)),
             const SizedBox(height: 24),
             Text('Saved maps', style: text.headlineMedium),
             if (m.packs.isEmpty) Text('None yet.', style: text.bodyLarge),
             for (final pack in m.packs)
               Card(
-                color: VxColors.surface,
+                color: vx.surface,
                 child: ListTile(
                   title: Text(pack.name, style: text.titleLarge),
                   subtitle: Text(
@@ -145,7 +146,7 @@ class _MapPackScreenState extends State<MapPackScreen> {
                       style: dim),
                   trailing: IconButton(
                     tooltip: 'Delete map',
-                    icon: const Icon(Icons.delete, color: VxColors.danger),
+                    icon: Icon(Icons.delete, color: vx.danger),
                     onPressed: m.downloading ? null : () => m.delete(pack),
                   ),
                 ),

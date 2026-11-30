@@ -14,8 +14,6 @@ import '../settings.dart';
 import '../theme.dart';
 import 'format.dart';
 
-const Color predictedColor = Color(0xFFB388FF);
-
 String _m(double m) => '${m.toStringAsFixed(1)} m';
 String _ft(double m) => '${(m * feetPerMeter).toStringAsFixed(0)} ft';
 String _signed(double v, int places) => '${v >= 0 ? '+' : ''}${v.toStringAsFixed(places)}';
@@ -55,7 +53,8 @@ class ProjectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final dim = text.bodyMedium?.copyWith(color: VxColors.textDim);
+    final vx = context.vx;
+    final dim = text.bodyMedium?.copyWith(color: vx.secondary);
     final active = projections.active;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -72,7 +71,7 @@ class ProjectionCard extends StatelessWidget {
       if (projections.lastError != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(projections.lastError!, style: text.bodyLarge?.copyWith(color: VxColors.warning)),
+          child: Text(projections.lastError!, style: text.bodyLarge?.copyWith(color: vx.warning)),
         ),
       const SizedBox(height: 8),
       if (projections.items.isEmpty)
@@ -84,7 +83,7 @@ class ProjectionCard extends StatelessWidget {
           child: Column(children: [
             for (final s in projections.items)
               Card(
-                color: VxColors.surface,
+                color: vx.surface,
                 child: RadioListTile<String>(
                   value: s.id,
                   title: Text(s.name, style: text.titleLarge),
@@ -140,13 +139,13 @@ class ProjectionCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text('Choosing this rocket in Rocket profiles also picks this simulation.',
-                  style: TextStyle(color: VxColors.textDim)),
+                  style: TextStyle(color: ctx.vx.secondary)),
             ]),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'delete'),
-              child: const Text('Delete', style: TextStyle(color: VxColors.danger)),
+              child: Text('Delete', style: TextStyle(color: ctx.vx.danger)),
             ),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save')),
@@ -170,6 +169,7 @@ class ProjectionDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = projection;
     final text = Theme.of(context).textTheme;
+    final vx = context.vx;
     final noRec = p.noRecoveryDevice;
     final items = <(String, String, String?, bool)>[
       ('Predicted apogee', _m(p.apogeeM), _ft(p.apogeeM), false),
@@ -200,11 +200,11 @@ class ProjectionDetails extends StatelessWidget {
             Container(
               width: w,
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: VxColors.surface, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: vx.surface, borderRadius: BorderRadius.circular(12)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
-                Text(value, style: text.headlineMedium?.copyWith(color: grey ? VxColors.textDim : null)),
-                if (sub != null) Text(sub, style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+                Text(label, style: text.bodyMedium?.copyWith(color: vx.secondary)),
+                Text(value, style: text.headlineMedium?.copyWith(color: grey ? vx.secondary : null)),
+                if (sub != null) Text(sub, style: text.bodyMedium?.copyWith(color: vx.secondary)),
               ]),
             ),
         ]);
@@ -219,13 +219,13 @@ class ProjectionDetails extends StatelessWidget {
             'This simulation has no recovery device, so descent rate and flight time are the rocket falling, not a '
             'parachute descent. In OpenRocket, add the recovery device (and the motor), run the simulation and '
             'export the CSV again.'),
-      for (final w in p.warnings) _note(context, 'OpenRocket warning: $w', color: VxColors.textDim),
+      for (final w in p.warnings) _note(context, 'OpenRocket warning: $w', color: vx.secondary),
     ]);
   }
 
-  Widget _note(BuildContext context, String s, {Color color = VxColors.warning}) => Padding(
+  Widget _note(BuildContext context, String s, {Color? color}) => Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Text(s, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color)),
+        child: Text(s, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color ?? context.vx.warning)),
       );
 }
 
@@ -276,7 +276,7 @@ class _WaiverFieldState extends State<WaiverField> {
           padding: const EdgeInsets.only(top: 8),
           child: Text(
             'Projected apogee ${_ft(p.apogeeM)} is above the waiver ceiling of ${_ft(ceiling)}.',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: VxColors.danger),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: context.vx.danger),
           ),
         ),
     ]);
@@ -306,7 +306,8 @@ class LiveProjectionPanel extends StatelessWidget {
     final packets = [for (final f in link.sessionFrames) f.packet];
     final live = liveComparison(proj, packets, offsetS: offset);
     final old = link.monitor.status != LinkStatus.live;
-    final dim = text.bodyMedium?.copyWith(color: VxColors.textDim);
+    final vx = context.vx;
+    final dim = text.bodyMedium?.copyWith(color: vx.secondary);
 
     final children = <Widget>[
       Text('Projection: ${proj.name}', style: text.titleLarge),
@@ -317,11 +318,12 @@ class LiveProjectionPanel extends StatelessWidget {
           'The comparison starts at launch.',
           style: text.bodyLarge));
     } else {
+      // The chip keeps its fixed colours in every theme.
       final (chip, chipColor) = live.above
           ? ('ABOVE PREDICTION', VxColors.ok)
           : live.below
               ? ('BELOW PREDICTION', VxColors.warning)
-              : ('ON PREDICTION', VxColors.accent);
+              : ('ON PREDICTION', VxColors.predictionOn);
       children.addAll([
         Wrap(spacing: 24, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           _value(context, 'PREDICTED NOW', _m(live.predictedAltM), old),
@@ -331,12 +333,12 @@ class LiveProjectionPanel extends StatelessWidget {
             key: const Key('aheadChip'),
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
             decoration: BoxDecoration(
-                color: old ? VxColors.textDim : chipColor, borderRadius: BorderRadius.circular(16)),
-            child: Text(chip, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.black)),
+                color: old ? VxColors.staleText : chipColor, borderRadius: BorderRadius.circular(16)),
+            child: Text(chip, style: const TextStyle(fontWeight: FontWeight.w800, color: VxColors.onAlert)),
           ),
         ]),
         Text('${live.tS.toStringAsFixed(1)} s after launch${old ? ', last known' : ''}', style: dim),
-        SizedBox(height: 180, child: _liveChart(packets, proj, offset)),
+        SizedBox(height: 180, child: _liveChart(packets, proj, offset, vx)),
       ]);
     }
     children.add(Row(children: [
@@ -361,45 +363,53 @@ class LiveProjectionPanel extends StatelessWidget {
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: VxColors.surface,
+        color: vx.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: old ? VxColors.warning : const Color(0xFF2A2A2A), width: 2),
+        border: Border.all(color: old ? VxColors.warning : vx.outline, width: 2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
     );
   }
 
+  /// Old numbers sit on the fixed "last known" panel, the same in every theme.
   Widget _value(BuildContext context, String label, String value, bool old) {
     final text = Theme.of(context).textTheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(label, style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
-      Text(value, style: text.headlineMedium?.copyWith(color: old ? VxColors.textDim : null)),
+    final column = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(label, style: text.bodyMedium?.copyWith(color: old ? VxColors.staleText : context.vx.secondary)),
+      Text(value, style: text.headlineMedium?.copyWith(color: old ? VxColors.staleText : null)),
     ]);
+    if (!old) return column;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+      decoration: BoxDecoration(color: VxColors.alertSurface, borderRadius: BorderRadius.circular(8)),
+      child: column,
+    );
   }
 
-  Widget _liveChart(List<Packet> packets, Projection proj, double offset) {
+  Widget _liveChart(List<Packet> packets, Projection proj, double offset, VxTheme vx) {
     final launch = launchTimeMs(packets)!;
     final real = [
       for (final p in packets)
         if (p.timeMs >= launch) FlSpot(flightTimeS(p, launch, offset), p.baroAltM),
     ];
-    return comparisonChart(real, proj.t, proj.alt, tMax: proj.groundHitT);
+    return comparisonChart(real, proj.t, proj.alt, tMax: proj.groundHitT, theme: vx);
   }
 }
 
 /// Real (solid) against predicted (dashed purple).
-Widget comparisonChart(List<FlSpot> real, List<double> pt, List<double> py, {required double tMax}) {
+Widget comparisonChart(List<FlSpot> real, List<double> pt, List<double> py,
+    {required double tMax, VxTheme theme = VxTheme.dark}) {
   final predicted = [
     for (var i = 0; i < pt.length; i++)
       if (!py[i].isNaN && pt[i] <= tMax) FlSpot(pt[i], py[i]),
   ];
-  const label = TextStyle(color: VxColors.textDim, fontSize: 13);
+  final label = TextStyle(color: theme.secondary, fontSize: 13);
   return LineChart(LineChartData(
     lineBarsData: [
       LineChartBarData(
-          spots: predicted, color: predictedColor, barWidth: 2, dashArray: [6, 4], dotData: const FlDotData(show: false)),
+          spots: predicted, color: theme.predicted, barWidth: 2, dashArray: [6, 4], dotData: const FlDotData(show: false)),
       if (real.isNotEmpty)
-        LineChartBarData(spots: real, color: VxColors.accent, barWidth: 3, dotData: const FlDotData(show: false)),
+        LineChartBarData(spots: real, color: theme.accent, barWidth: 3, dotData: const FlDotData(show: false)),
     ],
     gridData: const FlGridData(show: true, drawVerticalLine: false),
     borderData: FlBorderData(show: false),
@@ -408,7 +418,7 @@ Widget comparisonChart(List<FlSpot> real, List<double> pt, List<double> py, {req
       topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
       rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
       bottomTitles: AxisTitles(
-          axisNameWidget: const Text('seconds after launch', style: label),
+          axisNameWidget: Text('seconds after launch', style: label),
           sideTitles: SideTitles(showTitles: true, reservedSize: 26, getTitlesWidget: (v, m) => _tick(v, m, label))),
       leftTitles: AxisTitles(
           sideTitles: SideTitles(showTitles: true, reservedSize: 52, getTitlesWidget: (v, m) => _tick(v, m, label))),
@@ -419,9 +429,9 @@ Widget comparisonChart(List<FlSpot> real, List<double> pt, List<double> py, {req
 Widget _tick(double v, TitleMeta m, TextStyle style) =>
     (v % m.appliedInterval).abs() > 1e-6 ? const SizedBox.shrink() : Text(v.toStringAsFixed(0), style: style);
 
-Widget chartLegend() => const Wrap(spacing: 16, children: [
-      Text('━ real', style: TextStyle(color: VxColors.accent, fontWeight: FontWeight.w700)),
-      Text('┅ OpenRocket prediction', style: TextStyle(color: predictedColor, fontWeight: FontWeight.w700)),
+Widget chartLegend(VxTheme theme) => Wrap(spacing: 16, children: [
+      Text('━ real', style: TextStyle(color: theme.accent, fontWeight: FontWeight.w700)),
+      Text('┅ OpenRocket prediction', style: TextStyle(color: theme.predicted, fontWeight: FontWeight.w700)),
     ]);
 
 // ---------------------------------------------------------------------------
@@ -445,7 +455,8 @@ class _ComparisonSectionState extends State<ComparisonSection> {
     final text = Theme.of(context).textTheme;
     final proj = widget.projection;
     final c = compareFlight(proj, widget.packets, offsetS: _offset);
-    final dim = text.bodyMedium?.copyWith(color: VxColors.textDim);
+    final vx = context.vx;
+    final dim = text.bodyMedium?.copyWith(color: vx.secondary);
     if (c == null) {
       return Text('No launch in this recording, so there is nothing to compare with "${proj.name}".', style: dim);
     }
@@ -477,10 +488,10 @@ class _ComparisonSectionState extends State<ComparisonSection> {
               DataRow(cells: [
                 DataCell(Text(r.label)),
                 DataCell(Text(fmt(r.predicted, r.unit),
-                    style: TextStyle(color: r.excluded != null ? VxColors.textDim : null))),
+                    style: TextStyle(color: r.excluded != null ? vx.secondary : null))),
                 DataCell(Text(fmt(r.actual, r.unit))),
                 if (r.excluded != null) ...[
-                  DataCell(Text(r.excluded!, style: const TextStyle(color: VxColors.textDim))),
+                  DataCell(Text(r.excluded!, style: TextStyle(color: vx.secondary))),
                   const DataCell(Text('')),
                 ] else ...[
                   DataCell(Text(r.comparable ? '${_signed(r.difference, 1)} ${r.unit}' : '--')),
@@ -509,21 +520,23 @@ class _ComparisonSectionState extends State<ComparisonSection> {
       ]),
       const SizedBox(height: 12),
       Text('Altitude (m), real versus predicted', style: text.titleLarge),
-      chartLegend(),
+      chartLegend(vx),
       SizedBox(
         height: 260,
         child: comparisonChart([for (final p in after) FlSpot(flightTimeS(p, launch, _offset), p.baroAltM)], proj.t,
             proj.alt,
-            tMax: tMax),
+            tMax: tMax,
+            theme: vx),
       ),
       const SizedBox(height: 24),
       Text('Vertical speed (m/s), real versus predicted', style: text.titleLarge),
-      chartLegend(),
+      chartLegend(vx),
       SizedBox(
         height: 260,
         child: comparisonChart([for (final p in after) FlSpot(flightTimeS(p, launch, _offset), p.vspeedMs)], proj.t,
             proj.vvel,
-            tMax: tMax),
+            tMax: tMax,
+            theme: vx),
       ),
       if (proj.noRecoveryDevice)
         Text('The predicted descent is the rocket falling with no recovery device in the simulation.', style: dim),

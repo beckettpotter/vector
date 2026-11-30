@@ -67,6 +67,7 @@ class _RecoveryViewState extends State<RecoveryView> {
       listenable: Listenable.merge([widget.link, widget.settings, widget.location]),
       builder: (context, _) {
         final text = Theme.of(context).textTheme;
+        final vx = context.vx;
         final packets = [for (final f in widget.link.sessionFrames) f.packet];
         Packet? pad;
         for (final p in packets) {
@@ -114,7 +115,10 @@ class _RecoveryViewState extends State<RecoveryView> {
                 SizedBox(
                   width: 140,
                   height: 140,
-                  child: CustomPaint(painter: ArrowPainter(b, linkOld ? VxColors.textDim : VxColors.accent)),
+                  // Greyed with the fixed "last known" colour while the link is old.
+                  child: CustomPaint(
+                      painter: ArrowPainter(b, linkOld ? VxColors.staleText : vx.accent,
+                          ringColor: vx.outline, labelColor: vx.secondary)),
                 ),
                 const SizedBox(width: 24),
                 Expanded(
@@ -124,26 +128,29 @@ class _RecoveryViewState extends State<RecoveryView> {
                       child: Text('${d.toStringAsFixed(0)} m', style: text.displayLarge),
                     ),
                     Text('${(d * feetPerMeter).toStringAsFixed(0)} ft',
-                        style: text.titleLarge?.copyWith(color: VxColors.textDim)),
+                        style: text.titleLarge?.copyWith(color: vx.secondary)),
                     const SizedBox(height: 8),
                     Text('${b.toStringAsFixed(0)}°  ${cardinal16(b)}',
-                        style: text.displayMedium?.copyWith(color: VxColors.accent)),
+                        style: text.displayMedium?.copyWith(color: vx.accent)),
                     Text('Arrow is north-up: turn so you face north, then follow it',
-                        style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+                        style: text.bodyMedium?.copyWith(color: vx.secondary)),
                   ]),
                 ),
               ]),
             ));
           } else {
             children.add(Text('Type your position below to get distance and bearing.',
-                style: text.titleLarge?.copyWith(color: VxColors.warning)));
+                style: text.titleLarge?.copyWith(color: vx.warning)));
           }
           final coords = '${r.latDeg.toStringAsFixed(7)}, ${r.lonDeg.toStringAsFixed(7)}';
           children.addAll([
-            Text('Rocket last known position', style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+            Text('Rocket last known position', style: text.bodyMedium?.copyWith(color: vx.secondary)),
             SelectableText(coords, style: text.headlineMedium),
-            Text('Fix age: ${formatAge(ageMs)}',
-                style: text.titleLarge?.copyWith(color: ageMs > 10000 ? VxColors.warning : VxColors.text)),
+            // An old fix is a safety warning: fixed amber in every theme.
+            if (ageMs > 10000)
+              AlertBadge('Fix age: ${formatAge(ageMs)}', color: VxColors.warning, style: text.titleLarge)
+            else
+              Text('Fix age: ${formatAge(ageMs)}', style: text.titleLarge),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -167,12 +174,12 @@ class _RecoveryViewState extends State<RecoveryView> {
           Text('Your position', style: text.titleLarge),
           if (device != null) ...[
             Text('From this device, accurate to about ${device.accuracyM.toStringAsFixed(0)} m. '
-                'Not saved or sent anywhere.', style: text.bodyLarge?.copyWith(color: VxColors.ok)),
+                'Not saved or sent anywhere.', style: text.bodyLarge?.copyWith(color: vx.ok)),
             SelectableText('${device.lat.toStringAsFixed(7)}, ${device.lon.toStringAsFixed(7)}',
                 style: text.titleLarge),
           ] else if (locOn && !_typeInstead)
             Text('Waiting for this device\'s location. Using the typed position until then.',
-                style: text.bodyMedium?.copyWith(color: VxColors.warning)),
+                style: text.bodyMedium?.copyWith(color: vx.warning)),
           if (locOn)
             Align(
               alignment: Alignment.centerLeft,
@@ -186,7 +193,7 @@ class _RecoveryViewState extends State<RecoveryView> {
             Text(
                 'Type your latitude and longitude. Pre-filled with the pad.'
                 '${locOn ? '' : ' To use this device\'s location, turn on "Use my location" in Pre-flight.'}',
-                style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+                style: text.bodyMedium?.copyWith(color: vx.secondary)),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: _field(_lat, 'Latitude', const Key('viewerLat'))),
@@ -215,7 +222,10 @@ class _RecoveryViewState extends State<RecoveryView> {
 class ArrowPainter extends CustomPainter {
   final double bearingDeg;
   final Color color;
-  ArrowPainter(this.bearingDeg, this.color);
+  final Color ringColor;
+  final Color labelColor;
+  ArrowPainter(this.bearingDeg, this.color,
+      {this.ringColor = const Color(0xFF3A3A3A), this.labelColor = const Color(0xFF9E9E9E)});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -224,7 +234,7 @@ class ArrowPainter extends CustomPainter {
     canvas.drawCircle(c, r - 2, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
-      ..color = const Color(0xFF3A3A3A));
+      ..color = ringColor);
     canvas.save();
     canvas.translate(c.dx, c.dy);
     canvas.rotate(bearingDeg * math.pi / 180);
@@ -237,12 +247,13 @@ class ArrowPainter extends CustomPainter {
     canvas.drawPath(arrow, Paint()..color = color);
     canvas.restore();
     final tp = TextPainter(
-      text: const TextSpan(text: 'N', style: TextStyle(color: VxColors.textDim, fontSize: 14, fontWeight: FontWeight.w700)),
+      text: TextSpan(text: 'N', style: TextStyle(color: labelColor, fontSize: 14, fontWeight: FontWeight.w700)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, Offset(c.dx - tp.width / 2, c.dy - r - 2));
   }
 
   @override
-  bool shouldRepaint(ArrowPainter old) => old.bearingDeg != bearingDeg || old.color != color;
+  bool shouldRepaint(ArrowPainter old) =>
+      old.bearingDeg != bearingDeg || old.color != color || old.ringColor != ringColor || old.labelColor != labelColor;
 }
