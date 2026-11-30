@@ -1,0 +1,213 @@
+# Builds Vector for Linux (tar.gz and Flatpak), Windows (installer and zip),
+# Android (APK) and macOS (dmg and zip).
+#  - Pull requests and "Run workflow": build only; the files are attached to
+#    the run as "artifacts" for testing.
+#  - Pushing a tag like v2.1.0: build, then publish a GitHub Release with the files.
+# Free for public repositories. No secrets are in git: the Android release key
+# comes from the repository's encrypted secrets (see docs/INSTALL.md).
+name: Build and release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.0'
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+    steps:
+      - id: v
+        # v2.1.0 -> 2.1.0; anything else is a test build.
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else echo "name=0.0.0-test.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"; fi
+
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -I -m unittest discover -s tests
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+  linux:
+    needs: [version, test]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+      - working-directory: app
+        run: flutter build linux --release --build-name=${{ needs.version.outputs.name }} --build-number=${{ github.run_number }}
+      - run: |
+          mkdir -p dist
+          tar -C app/build/linux/x64/release -czf dist/Vector-${{ needs.version.outputs.name }}-linux-x64.tar.gz --transform 's,^bundle,Vector,' bundle
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-bundle
+          path: app/build/linux/x64/release/bundle
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-tar
+          path: dist/*.tar.gz
+
+  flatpak:
+    needs: [version, linux]
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-bundle
+          path: packaging/linux/bundle
+      - run: chmod +x packaging/linux/bundle/vector
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: Vector-${{ needs.version.outputs.name }}-linux-x64.flatpak
+          manifest-path: packaging/linux/club.vector.vector.yml
+          cache: false
+          upload-artifact: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-flatpak
+          path: Vector-*.flatpak
+
+  windows:
+    needs: [version, test]
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+      - working-directory: app
+        run: flutter build windows --release --build-name=${{ needs.version.outputs.name }} --build-number=${{ github.run_number }}
+      - name: Installer and zip
+        shell: pwsh
+        run: |
+          $v = "${{ needs.version.outputs.name }}"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          # Inno Setup's version field takes numbers only.
+          $numeric = ($v -split '-')[0]
+          & $iscc "/DAppVersion=$numeric" "/DSourceDir=$PWD\app\build\windows\x64\runner\Release" packaging\windows\vector.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($numeric -ne $v) { Rename-Item "dist\Vector-$numeric-windows-setup.exe" "Vector-$v-windows-setup.exe" }
+          Compress-Archive -Path app\build\windows\x64\runner\Release\* -DestinationPath "dist\Vector-$v-windows-x64-portable.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+
+  android:
+    needs: [version, test]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+      - name: Release key from the encrypted secrets (skipped when they are not set)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No Android release key set; this APK is signed with a throwaway debug key, for testing only."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/vector-release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/vector-release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > app/android/key.properties
+      - working-directory: app
+        run: flutter build apk --release --build-name=${{ needs.version.outputs.name }} --build-number=${{ github.run_number }}
+      - run: |
+          mkdir -p dist
+          suffix=""; [ -f app/android/key.properties ] || suffix="-TEST-debug-signed"
+          cp app/build/app/outputs/flutter-apk/app-release.apk "dist/Vector-${{ needs.version.outputs.name }}-android${suffix}.apk"
+          rm -f app/android/key.properties
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/*.apk
+
+  macos:
+    needs: [version, test]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+      - working-directory: app
+        run: flutter build macos --release --build-name=${{ needs.version.outputs.name }} --build-number=${{ github.run_number }}
+      - run: |
+          v=${{ needs.version.outputs.name }}
+          app=$(ls -d app/build/macos/Build/Products/Release/*.app | head -1)
+          mkdir -p dist dmg
+          ditto -c -k --keepParent "$app" "dist/Vector-$v-macos.zip"
+          cp -R "$app" dmg/Vector.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Vector -srcfolder dmg -ov -format UDZO "dist/Vector-$v-macos.dmg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, linux, flatpak, windows, android, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p files
+          find artifacts -maxdepth 2 -type f \( -name '*.tar.gz' -o -name '*.flatpak' -o -name '*.exe' \
+            -o -name '*.zip' -o -name '*.apk' -o -name '*.dmg' \) -exec cp {} files/ \;
+          ls -l files
+          gh release create "$GITHUB_REF_NAME" files/* --title "Vector ${{ needs.version.outputs.name }}" \
+            --notes "How to install, for each device: https://github.com/${{ github.repository }}/blob/main/docs/INSTALL.md"
