@@ -64,7 +64,8 @@ installing.
 ## Mac
 
 1. Download `Vector-…-macos.dmg` and open it. Drag **Vector** onto **Applications**.
-2. Open Vector from Applications. macOS says **Apple could not verify "Vector" is free of malware**. Click **Done**
+2. Open Vector from Applications. macOS says **Apple could not verify "Vector" is free of malware** (older macOS:
+   **"Vector" can't be opened because Apple cannot check it for malicious software**). Click **Done** or **OK**
    (not "Move to Bin").
 3. Open **System Settings**, then **Privacy & Security**, scroll down to the line about Vector and click
    **Open Anyway**, then confirm with your password. After that it opens normally.
@@ -73,7 +74,8 @@ The same file and steps work on Apple-chip and Intel Macs (macOS 12 or newer). I
 is damaged and can't be opened"**, the file is fine; open the Terminal app, paste
 `xattr -dr com.apple.quarantine /Applications/Vector.app`, press Return, and open Vector again.
 
-(On macOS 14 or older you can instead right-click Vector in Applications and choose **Open**.) Removing the warning
+(On macOS 14 or older the quickest way: in Applications, right-click Vector, choose **Open**, then click **Open**
+in the message. That message only offers "Show in Finder" and "OK" when Vector is opened by double-click.) Removing the warning
 completely needs Apple notarization, which costs $99 a year (see below).
 
 ## iPhone and iPad
