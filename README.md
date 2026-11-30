@@ -8,6 +8,7 @@ and laptops, with no cloud in the middle. "ForeFlight plus FlightAware for rocke
                                           [Simulator] --------^
 ```
 
+- **Install it** (one download per device, no Flutter needed): [`docs/INSTALL.md`](docs/INSTALL.md)
 - **Project brief** (vision, scope, hardware, plan): [`docs/BRIEF.md`](docs/BRIEF.md)
 - **Packet protocol** (the contract): [`protocol/PROTOCOL.md`](protocol/PROTOCOL.md)
 - **Progress**: [`PROGRESS.md`](PROGRESS.md) · **Launch day**: [`docs/LAUNCH_DAY.md`](docs/LAUNCH_DAY.md) ·

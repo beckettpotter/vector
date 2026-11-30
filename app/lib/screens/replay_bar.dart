@@ -27,7 +27,7 @@ class ReplayBar extends StatelessWidget {
             child: Column(children: [
             Row(children: [
               Expanded(
-                child: Text('REPLAY: ${replay.name}',
+                child: Text('${replay.simulated ? 'SIMULATION' : 'REPLAY'}: ${replay.name}',
                     style: text.titleLarge?.copyWith(color: onBar), overflow: TextOverflow.ellipsis),
               ),
               IconButton(
@@ -50,7 +50,8 @@ class ReplayBar extends StatelessWidget {
               const SizedBox(width: 8),
               TextButton(
                 onPressed: () => link.disconnect(),
-                child: const Text('Stop replay', style: TextStyle(color: VxColors.warning)),
+                child: Text(replay.simulated ? 'Stop simulation' : 'Stop replay',
+                    style: const TextStyle(color: VxColors.warning)),
               ),
             ]),
             Row(children: [

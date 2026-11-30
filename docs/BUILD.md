@@ -1,6 +1,8 @@
 # Building Vector
 
-All commands run from the `app/` folder. Flutter 3.50.0 (stable) was used.
+To *install* Vector without building it, see [`INSTALL.md`](INSTALL.md); the files come from the
+`Build and release` GitHub workflow (`.github/workflows/release.yml`). To build it yourself: all commands run from
+the `app/` folder. Flutter 3.50.0 (stable) was used.
 
 ```
 cd app

@@ -1,0 +1,36 @@
+# Flatpak recipe for Vector. It packages the Linux build made by
+# `flutter build linux --release` (the release workflow downloads it into
+# ./bundle next to this file); nothing is compiled here.
+app-id: club.vector.vector
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: vector
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # The ground node's Wi-Fi, the simulator and map downloads.
+  - --share=network
+  # Flights, exports, maps and projections live in Documents/Vector.
+  - --filesystem=xdg-documents/Vector:create
+  # "Use my location" (only when the user turns it on).
+  - --system-talk-name=org.freedesktop.GeoClue2
+modules:
+  - name: vector
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/vector /app/bin
+      - cp -r bundle/* /app/vector/
+      - ln -s /app/vector/vector /app/bin/vector
+      - install -Dm644 club.vector.vector.desktop /app/share/applications/club.vector.vector.desktop
+      - install -Dm644 club.vector.vector.svg /app/share/icons/hicolor/scalable/apps/club.vector.vector.svg
+    sources:
+      - type: dir
+        path: bundle
+        dest: bundle
+      - type: file
+        path: club.vector.vector.desktop
+      - type: file
+        path: club.vector.vector.svg

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Vector
+Comment=Live rocket telemetry, tracking and flight records
+Exec=vector
+Icon=club.vector.vector
+Categories=Science;Utility;
+Terminal=false
+StartupWMClass=club.vector.vector

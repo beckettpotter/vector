@@ -72,9 +72,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Beckett's colour themes (task 22).
+  # Beckett's colour themes (task 22) and the Dev tools sample flight, a copy
+  # of protocol/sample_flight.hex (a test keeps the two identical).
   assets:
     - assets/themes/
+    - assets/sim/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
