@@ -122,4 +122,4 @@ The coding assistant updates this file after every task. Newest note last.
 - Task 11 Part B (tracker and ground-node boards, now tasks 19 and 20): waiting for a named reviewer and the radio rows, see `docs/HARDWARE_DECISIONS.md`.
 - Club field coordinates for the simulator (`--pad-lat/--pad-lon`); defaults are near Spaceport America.
 - Windows and macOS: built and released (2.1.0), not yet tried on a real machine. iPhone/iPad: not available (needs the paid Apple programme).
-- Web app: research answered in `docs/INSTALL.md`; Beckett to decide (recommendation: skip; later a small viewer page on the ground node).
+- Web app: skipped for now (Beckett, 2026-11-30). A small viewer page on the ground node can be reconsidered after task 20.

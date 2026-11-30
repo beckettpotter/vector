@@ -69,6 +69,10 @@ installing.
 3. Open **System Settings**, then **Privacy & Security**, scroll down to the line about Vector and click
    **Open Anyway**, then confirm with your password. After that it opens normally.
 
+The same file and steps work on Apple-chip and Intel Macs (macOS 12 or newer). If the Mac instead says **"Vector
+is damaged and can't be opened"**, the file is fine; open the Terminal app, paste
+`xattr -dr com.apple.quarantine /Applications/Vector.app`, press Return, and open Vector again.
+
 (On macOS 14 or older you can instead right-click Vector in Applications and choose **Open**.) Removing the warning
 completely needs Apple notarization, which costs $99 a year (see below).
 
@@ -123,7 +127,8 @@ The plan asked whether club members could open Vector in a browser with nothing 
 - **Better later:** after the ground-node firmware (task 20) works, add a small hand-written viewer page to it (tens
   of KB): live altitude, speed, phase, the STALE/LOST warning and distance and bearing to the rocket. That matches the
   brief's "read-only viewers on the same Wi-Fi", loads in a second on any phone, and needs the club reviewer's OK like
-  the rest of the firmware. **This needs Beckett's decision.**
+  the rest of the firmware. **Decision (Beckett, 2026-11-30): skip the web app for now.** The viewer page can be
+  looked at again after task 20.
 
 ## What costs money (listed, not done)
 
