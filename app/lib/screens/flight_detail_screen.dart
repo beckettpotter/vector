@@ -59,7 +59,7 @@ class _FlightDetailScreenState extends State<FlightDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: VxColors.danger),
+            style: FilledButton.styleFrom(backgroundColor: ctx.vx.danger, foregroundColor: ctx.vx.onAccent),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -75,6 +75,7 @@ class _FlightDetailScreenState extends State<FlightDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final vx = context.vx;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.record.meta.name, style: text.titleLarge),
@@ -93,14 +94,14 @@ class _FlightDetailScreenState extends State<FlightDetailScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               Text(widget.settings.formatTime(widget.record.meta.startedAtUtc), style: text.bodyLarge),
-              Text('File: ${widget.record.hexFile.path}', style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+              Text('File: ${widget.record.hexFile.path}', style: text.bodyMedium?.copyWith(color: vx.secondary)),
               const SizedBox(height: 12),
               if (widget.actions.build != null)
                 Wrap(spacing: 12, runSpacing: 12, children: widget.actions.build!(context, widget.record, frames)),
               const SizedBox(height: 12),
               if (stats == null)
                 Text('Not a complete flight (no launch or no landing was received). ${frames.length} packets.',
-                    style: text.titleLarge?.copyWith(color: VxColors.warning))
+                    style: text.titleLarge?.copyWith(color: vx.warning))
               else
                 _StatsGrid(stats),
               if (widget.record.meta.projection != null) ...[
@@ -111,13 +112,13 @@ class _FlightDetailScreenState extends State<FlightDetailScreen> {
                   packets: [for (final f in frames) f.packet],
                 ),
               ],
-              ..._checklist(text),
+              ..._checklist(text, vx),
               const SizedBox(height: 24),
               Text('Altitude above pad (m)', style: text.titleLarge),
-              SizedBox(height: 260, child: _plot(frames, (p) => p.baroAltM, VxColors.accent)),
+              SizedBox(height: 260, child: _plot(frames, (p) => p.baroAltM, vx.accent, vx)),
               const SizedBox(height: 24),
               Text('Vertical speed (m/s)', style: text.titleLarge),
-              SizedBox(height: 260, child: _plot(frames, (p) => p.vspeedMs, VxColors.warning)),
+              SizedBox(height: 260, child: _plot(frames, (p) => p.vspeedMs, vx.warning, vx)),
             ],
           );
         },
@@ -125,11 +126,11 @@ class _FlightDetailScreenState extends State<FlightDetailScreen> {
     );
   }
 
-  List<Widget> _checklist(TextTheme text) {
+  List<Widget> _checklist(TextTheme text, VxTheme vx) {
     final meta = widget.record.meta;
     final items = meta.checklist;
     if (items == null && meta.launchNotes.isEmpty) return const [];
-    final dim = text.bodyMedium?.copyWith(color: VxColors.textDim);
+    final dim = text.bodyMedium?.copyWith(color: vx.secondary);
     return [
       const SizedBox(height: 24),
       Text('Pre-flight checklist at launch', style: text.titleLarge),
@@ -138,7 +139,7 @@ class _FlightDetailScreenState extends State<FlightDetailScreen> {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(c.ticked ? Icons.check_box : Icons.check_box_outline_blank,
-                color: c.ticked ? VxColors.ok : VxColors.warning),
+                color: c.ticked ? vx.ok : vx.warning),
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -156,11 +157,11 @@ class _FlightDetailScreenState extends State<FlightDetailScreen> {
     ];
   }
 
-  Widget _plot(List<GroundFrame> frames, double Function(Packet) y, Color color) {
+  Widget _plot(List<GroundFrame> frames, double Function(Packet) y, Color color, VxTheme vx) {
     if (frames.isEmpty) return const SizedBox.shrink();
     final t0 = frames.first.packet.timeMs;
     final spots = [for (final f in frames) FlSpot((f.packet.timeMs - t0) / 1000.0, y(f.packet))];
-    const label = TextStyle(color: VxColors.textDim, fontSize: 14);
+    final label = TextStyle(color: vx.secondary, fontSize: 14);
     return LineChart(LineChartData(
       lineBarsData: [LineChartBarData(spots: spots, color: color, barWidth: 3, dotData: const FlDotData(show: false))],
       gridData: const FlGridData(show: true, drawVerticalLine: false),
@@ -170,7 +171,7 @@ class _FlightDetailScreenState extends State<FlightDetailScreen> {
         topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
         rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
         bottomTitles: AxisTitles(
-          axisNameWidget: const Text('seconds', style: label),
+          axisNameWidget: Text('seconds', style: label),
           sideTitles: SideTitles(
               showTitles: true, reservedSize: 28, getTitlesWidget: (v, m) => _tick(v, m, label)),
         ),
@@ -206,6 +207,7 @@ class _StatsGrid extends StatelessWidget {
       ('Packets', '${s.packetCount}', null),
     ];
     final text = Theme.of(context).textTheme;
+    final vx = context.vx;
     return LayoutBuilder(builder: (context, c) {
       final cols = c.maxWidth >= 700 ? 3 : (c.maxWidth >= 420 ? 2 : 1);
       final w = (c.maxWidth - 12 * (cols - 1)) / cols;
@@ -214,11 +216,11 @@ class _StatsGrid extends StatelessWidget {
           Container(
             width: w,
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: VxColors.surface, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: vx.surface, borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+              Text(label, style: text.bodyMedium?.copyWith(color: vx.secondary)),
               Text(value, style: text.headlineMedium),
-              if (sub != null) Text(sub, style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+              if (sub != null) Text(sub, style: text.bodyMedium?.copyWith(color: vx.secondary)),
             ]),
           ),
       ]);

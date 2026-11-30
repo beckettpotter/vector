@@ -15,20 +15,26 @@ class ReplayBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: replay,
       builder: (context, _) {
+        // The replay bar keeps its own fixed dark blue in every theme, so a
+        // replay never looks like live data; its text and icons are white on it.
         final text = Theme.of(context).textTheme;
+        const onBar = Colors.white;
         return Container(
           color: const Color(0xFF0D3B66),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Column(children: [
+          child: IconTheme.merge(
+            data: const IconThemeData(color: onBar),
+            child: Column(children: [
             Row(children: [
               Expanded(
                 child: Text('REPLAY: ${replay.name}',
-                    style: text.titleLarge, overflow: TextOverflow.ellipsis),
+                    style: text.titleLarge?.copyWith(color: onBar), overflow: TextOverflow.ellipsis),
               ),
               IconButton(
                 key: const Key('replayPlay'),
                 iconSize: 36,
                 tooltip: replay.playing ? 'Pause' : 'Play',
+                color: onBar,
                 icon: Icon(replay.playing ? Icons.pause : Icons.play_arrow),
                 onPressed: () => replay.playing ? replay.pause() : replay.play(),
               ),
@@ -48,7 +54,7 @@ class ReplayBar extends StatelessWidget {
               ),
             ]),
             Row(children: [
-              Text('${replay.position}/${replay.length}', style: text.bodyMedium),
+              Text('${replay.position}/${replay.length}', style: text.bodyMedium?.copyWith(color: onBar)),
               Expanded(
                 child: Slider(
                   value: replay.position.toDouble(),
@@ -57,7 +63,8 @@ class ReplayBar extends StatelessWidget {
                 ),
               ),
             ]),
-          ]),
+            ]),
+          ),
         );
       },
     );

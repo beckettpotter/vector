@@ -9,6 +9,7 @@ import '../protocol/packet.dart';
 import '../checklist.dart';
 import '../settings.dart';
 import '../theme.dart';
+import '../theme_catalog.dart';
 import '../time_display.dart';
 import 'map_pack_screen.dart';
 import 'projection_widgets.dart';
@@ -20,6 +21,7 @@ class PreflightView extends StatelessWidget {
   final DeviceLocation? location;
   final Projections? projections;
   final Maps? maps;
+  final ThemeCatalog? themes;
   const PreflightView(
       {super.key,
       required this.link,
@@ -27,7 +29,8 @@ class PreflightView extends StatelessWidget {
       required this.checklist,
       this.location,
       this.projections,
-      this.maps});
+      this.maps,
+      this.themes});
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +38,7 @@ class PreflightView extends StatelessWidget {
       listenable: Listenable.merge([link, settings, checklist, location, projections, maps]),
       builder: (context, _) {
         final text = Theme.of(context).textTheme;
+        final vx = context.vx;
         final frame = link.monitor.status == LinkStatus.live ? link.monitor.latest : null;
 
         return ListView(
@@ -55,7 +59,7 @@ class PreflightView extends StatelessWidget {
               ),
             ]),
             Text('Saved flights are named after the rocket whose tracker id matches, or the rocket chosen here.',
-                style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+                style: text.bodyMedium?.copyWith(color: vx.secondary)),
             const SizedBox(height: 8),
             if (settings.profiles.isEmpty)
               Text('No rockets yet.', style: text.bodyLarge)
@@ -66,11 +70,11 @@ class PreflightView extends StatelessWidget {
                 child: Column(children: [
                   for (final r in settings.profiles)
                     Card(
-                      color: VxColors.surface,
+                      color: vx.surface,
                       child: RadioListTile<String>(
                         value: r.name,
                         title: Text(r.name, style: text.titleLarge),
-                        subtitle: Text(_summary(r), style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+                        subtitle: Text(_summary(r), style: text.bodyMedium?.copyWith(color: vx.secondary)),
                         secondary: IconButton(icon: const Icon(Icons.edit), onPressed: () => _edit(context, r)),
                       ),
                     ),
@@ -89,11 +93,12 @@ class PreflightView extends StatelessWidget {
               subtitle: Text(
                 '${timeZoneChoiceLabel(settings)}. Now: ${settings.formatTime(DateTime.now())}. '
                 'Only changes how times are shown; saved files keep UTC.',
-                style: text.bodyMedium?.copyWith(color: VxColors.textDim),
+                style: text.bodyMedium?.copyWith(color: vx.secondary),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => pickTimeZone(context, settings, locationOn: location?.isOn ?? false),
             ),
+            if (themes != null) ThemeSetting(settings: settings, themes: themes!),
             if (location != null) ...[
               const SizedBox(height: 24),
               Text('Location', style: text.headlineMedium),
@@ -109,7 +114,7 @@ class PreflightView extends StatelessWidget {
                     maps!.packs.isEmpty
                         ? 'No map saved. The Track tab shows the plot until you download one (needs internet, at home).'
                         : 'Saved: ${maps!.packs.map((p) => p.name).join(', ')}. Works offline.',
-                    style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+                    style: text.bodyMedium?.copyWith(color: vx.secondary)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => MapPackScreen(maps: maps!, location: location))),
@@ -123,7 +128,7 @@ class PreflightView extends StatelessWidget {
               subtitle: Text(
                 'The STALE or LOST banner hides by itself. A small "No link" timer stays on screen and old '
                 'numbers stay greyed as "last known". You can also tap Dismiss on the banner after 20 s.',
-                style: text.bodyMedium?.copyWith(color: VxColors.textDim),
+                style: text.bodyMedium?.copyWith(color: vx.secondary),
               ),
               value: settings.autoHideWarning,
               onChanged: (v) => settings.autoHideWarning = v,
@@ -176,7 +181,7 @@ class PreflightView extends StatelessWidget {
           if (existing != null)
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'delete'),
-              child: const Text('Delete', style: TextStyle(color: VxColors.danger)),
+              child: Text('Delete', style: TextStyle(color: ctx.vx.danger)),
             ),
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save')),
@@ -204,20 +209,23 @@ class PreflightView extends StatelessWidget {
 }
 
 /// The live hint under a built-in checklist item, from the latest live packet.
-(String, Color)? liveHint(String id, GroundFrame? frame) {
+/// Tracker status (armed, GPS, battery, no data) uses the fixed safety colours,
+/// drawn as a badge; the rest is plain text in the theme.
+(String, Color, {bool alert})? liveHint(String id, GroundFrame? frame, [VxTheme t = VxTheme.dark]) {
   final p = frame?.packet;
-  if (id == 'rso') return ('Ask the RSO', VxColors.textDim);
+  if (id == 'rso') return ('Ask the RSO', t.secondary, alert: false);
   if (!const {'armed', 'gps', 'battery', 'signal'}.contains(id)) return null;
-  if (p == null) return ('no live data', VxColors.warning);
-  return switch (id) {
+  if (p == null) return ('no live data', VxColors.warning, alert: true);
+  final (String, Color) hint = switch (id) {
     'armed' => p.armed ? ('ARMED', VxColors.ok) : ('not armed', VxColors.warning),
     'gps' => p.fixType == fixNone
         ? ('NO GPS FIX', VxColors.warning)
         : ('${p.has3dFix ? '3D' : '2D'} fix, ${p.sats} sats', p.has3dFix ? VxColors.ok : VxColors.warning),
     'battery' =>
       ('${p.batteryV.toStringAsFixed(2)} V', p.batteryMv >= 3700 && !p.lowBattery ? VxColors.ok : VxColors.danger),
-    _ => ('${frame!.rssiDbm} dBm, SNR ${frame.snrDb} dB', VxColors.text),
+    _ => ('${frame!.rssiDbm} dBm, SNR ${frame.snrDb} dB', t.text),
   };
+  return (hint.$1, hint.$2, alert: id != 'signal');
 }
 
 /// Checklist with ticks, notes and an Edit mode, plus the launch notes box.
@@ -285,8 +293,9 @@ class _ChecklistSectionState extends State<ChecklistSection> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final vx = context.vx;
     final c = widget.checklist;
-    final dim = text.bodyMedium?.copyWith(color: VxColors.textDim);
+    final dim = text.bodyMedium?.copyWith(color: vx.secondary);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(child: Text('Pre-flight checklist', style: text.headlineMedium)),
@@ -302,7 +311,7 @@ class _ChecklistSectionState extends State<ChecklistSection> {
       const SizedBox(height: 8),
       for (final (i, item) in c.items.indexed)
         Card(
-          color: VxColors.surface,
+          color: vx.surface,
           child: _editing ? _editRow(item, i, c.items.length) : _tickRow(item),
         ),
       if (c.items.isEmpty) Text('The list is empty.', style: text.bodyLarge),
@@ -342,14 +351,18 @@ class _ChecklistSectionState extends State<ChecklistSection> {
 
   Widget _tickRow(ChecklistItem item) {
     final text = Theme.of(context).textTheme;
-    final hint = liveHint(item.id, widget.frame);
+    final vx = context.vx;
+    final hint = liveHint(item.id, widget.frame, vx);
     return CheckboxListTile(
       value: widget.checklist.ticked.contains(item.id),
       onChanged: (_) => widget.checklist.toggle(item.id),
       title: Text(item.text, style: text.titleLarge),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (hint != null) Text(hint.$1, style: text.bodyLarge?.copyWith(color: hint.$2)),
-        if (item.note.isNotEmpty) Text('Note: ${item.note}', style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+        if (hint != null)
+          hint.alert
+              ? AlertBadge(hint.$1, color: hint.$2)
+              : Text(hint.$1, style: text.bodyLarge?.copyWith(color: hint.$2)),
+        if (item.note.isNotEmpty) Text('Note: ${item.note}', style: text.bodyMedium?.copyWith(color: vx.secondary)),
       ]),
       secondary: IconButton(
         tooltip: item.note.isEmpty ? 'Add a note' : 'Edit the note',
@@ -384,7 +397,7 @@ class _ChecklistSectionState extends State<ChecklistSection> {
         ),
         IconButton(
           tooltip: 'Delete',
-          icon: const Icon(Icons.delete, color: VxColors.danger),
+          icon: Icon(Icons.delete, color: context.vx.danger),
           onPressed: () => c.remove(item),
         ),
       ]),
@@ -515,21 +528,22 @@ class LocationSetting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final vx = context.vx;
     final f = location.fix;
     final (String line, Color color) = switch (location.state) {
-      LocationState.off => ('Off. Vector uses positions you type.', VxColors.textDim),
-      LocationState.starting => ('Asking this device for its location...', VxColors.textDim),
+      LocationState.off => ('Off. Vector uses positions you type.', vx.secondary),
+      LocationState.starting => ('Asking this device for its location...', vx.secondary),
       LocationState.on => f == null
-          ? ('On. Waiting for the first position...', VxColors.textDim)
-          : ('On. Accurate to about ${f.accuracyM.toStringAsFixed(0)} m.', VxColors.ok),
+          ? ('On. Waiting for the first position...', vx.secondary)
+          : ('On. Accurate to about ${f.accuracyM.toStringAsFixed(0)} m.', vx.ok),
       LocationState.denied => (
           "Location wasn't allowed, so Vector uses positions you type. You can allow it later in this "
               "device's settings.",
-          VxColors.textDim
+          vx.secondary
         ),
       LocationState.unavailable => (
           "This device can't provide a location right now. You can type your position instead.",
-          VxColors.textDim
+          vx.secondary
         ),
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -554,9 +568,83 @@ class LocationSetting extends StatelessWidget {
           'works with no internet. Most laptops and desktops have no GPS: the system guesses from nearby '
           'Wi-Fi over the internet (tens to hundreds of meters), so at a field with no internet they '
           'usually cannot find a location. Typing your position always works.',
-          style: text.bodyMedium?.copyWith(color: VxColors.textDim),
+          style: text.bodyMedium?.copyWith(color: vx.secondary),
         ),
       ),
     ]);
   }
+}
+
+/// "Theme": the colour theme on this device. Warnings keep their fixed colours
+/// in every theme.
+class ThemeSetting extends StatelessWidget {
+  final AppSettings settings;
+  final ThemeCatalog themes;
+  const ThemeSetting({super.key, required this.settings, required this.themes});
+
+  Future<void> _pick(BuildContext context) async {
+    final id = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Theme'),
+        children: [
+          for (final t in themes.themes)
+            SimpleDialogOption(
+              key: Key('theme_${t.id}'),
+              onPressed: () => Navigator.pop(ctx, t.id),
+              child: Row(children: [
+                _Swatch(t),
+                const SizedBox(width: 12),
+                Expanded(child: Text(t.name, style: Theme.of(ctx).textTheme.titleLarge)),
+                if (t.id == themes.byId(settings.themeId).id) const Icon(Icons.check),
+              ]),
+            ),
+        ],
+      ),
+    );
+    if (id != null) settings.themeId = id;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final vx = context.vx;
+    final current = themes.byId(settings.themeId);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ListTile(
+        key: const Key('themeSetting'),
+        title: Text('Theme', style: text.titleLarge),
+        subtitle: Text(
+          '${current.name}. Light and Dark are easiest to read in bright sun. The STALE and LOST warnings look the '
+          'same in every theme.',
+          style: text.bodyMedium?.copyWith(color: vx.secondary),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _pick(context),
+      ),
+      for (final p in themes.problems)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(p, style: text.bodyMedium?.copyWith(color: vx.secondary)),
+        ),
+    ]);
+  }
+}
+
+/// A small preview of a theme: its background with its text and accent colours.
+class _Swatch extends StatelessWidget {
+  final VxTheme t;
+  const _Swatch(this.t);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 56,
+        height: 32,
+        decoration: BoxDecoration(
+            color: t.window, border: Border.all(color: t.outline), borderRadius: BorderRadius.circular(6)),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          Text('Aa', style: TextStyle(color: t.text, fontWeight: FontWeight.w700)),
+          Container(width: 14, height: 14, decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle)),
+        ]),
+      );
 }

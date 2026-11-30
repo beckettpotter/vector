@@ -59,6 +59,7 @@ class _HistoryViewState extends State<HistoryView> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final vx = context.vx;
     return ListenableBuilder(
       listenable: widget.recorder,
       builder: (context, _) {
@@ -73,7 +74,7 @@ class _HistoryViewState extends State<HistoryView> {
                 ? Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text('Recording now: ${widget.recorder.recordedPackets} packets',
-                        style: text.titleLarge?.copyWith(color: VxColors.danger)),
+                        style: text.titleLarge?.copyWith(color: vx.danger)),
                   )
                 : const SizedBox.shrink();
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
@@ -94,7 +95,7 @@ class _HistoryViewState extends State<HistoryView> {
                 recording,
                 for (final f in flights)
                   Card(
-                    color: VxColors.surface,
+                    color: vx.surface,
                     child: ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       leading: widget.onReplay == null
@@ -102,16 +103,16 @@ class _HistoryViewState extends State<HistoryView> {
                           : IconButton(
                               tooltip: 'Replay this flight',
                               iconSize: 36,
-                              icon: const Icon(Icons.play_circle, color: VxColors.accent),
+                              icon: Icon(Icons.play_circle, color: vx.accent),
                               onPressed: () async =>
                                   widget.onReplay!(f.record, await widget.store.load(f.record)),
                             ),
                       title: Text(f.record.meta.name, style: text.titleLarge),
                       subtitle: Text(widget.settings.formatTime(f.record.meta.startedAtUtc),
-                          style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+                          style: text.bodyMedium?.copyWith(color: vx.secondary)),
                       trailing: Text(
                         f.stats == null ? '${f.packetCount} pkts' : '${f.stats!.apogeeM.toStringAsFixed(1)} m',
-                        style: text.headlineMedium?.copyWith(color: VxColors.accent),
+                        style: text.headlineMedium?.copyWith(color: vx.accent),
                       ),
                       onTap: () async {
                         await Navigator.of(context).push(MaterialPageRoute(

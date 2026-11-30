@@ -29,6 +29,7 @@ class TrackView extends StatelessWidget {
       listenable: Listenable.merge([link, location, maps, settings]),
       builder: (context, _) {
         final text = Theme.of(context).textTheme;
+        final vx = context.vx;
         final track = buildTrack([for (final f in link.sessionFrames) f.packet]);
         if (track.pad == null) {
           return Center(child: Text('No GPS position yet', style: text.headlineMedium));
@@ -51,7 +52,7 @@ class TrackView extends StatelessWidget {
             ? TrackMap(track: track, pack: pack, store: maps!.store!, me: me == null ? null : LatLng(me.lat, me.lon))
             : Padding(
                 padding: const EdgeInsets.all(8),
-                child: CustomPaint(painter: TrackPainter(track, me: mePos), child: const SizedBox.expand()),
+                child: CustomPaint(painter: TrackPainter(track, me: mePos, theme: vx), child: const SizedBox.expand()),
               );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,14 +76,14 @@ class TrackView extends StatelessWidget {
             if (lostLabel != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(lostLabel, style: text.titleLarge?.copyWith(color: VxColors.warning)),
+                child: AlertBadge(lostLabel, color: VxColors.warning, style: text.titleLarge),
               ),
             if (wantMap && pack == null && maps != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
                   Text('No map downloaded for this area. Showing the plot.',
-                      style: text.bodyLarge?.copyWith(color: VxColors.textDim)),
+                      style: text.bodyLarge?.copyWith(color: vx.secondary)),
                   TextButton(
                     key: const Key('downloadForField'),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
@@ -118,6 +119,7 @@ class TrackMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final vx = context.vx;
     final pad = LatLng(track.pad!.latDeg, track.pad!.lonDeg);
     final maxD = track.points.fold<double>(0, (m, p) => math.max(m, p.pos.distanceM));
     final rings = chooseRings(math.max(maxD, 50));
@@ -144,7 +146,7 @@ class TrackMap extends StatelessWidget {
           ),
           minZoom: packMinZoom.toDouble(),
           maxZoom: 19,
-          backgroundColor: VxColors.background,
+          backgroundColor: vx.window,
         ),
         children: [
           TileLayer(
@@ -166,7 +168,7 @@ class TrackMap extends StatelessWidget {
           ]),
           PolylineLayer(polylines: [
             for (final seg in solid)
-              if (seg.length > 1) Polyline(points: seg, color: VxColors.accent, strokeWidth: 3),
+              if (seg.length > 1) Polyline(points: seg, color: vx.accent, strokeWidth: 3),
             ...gaps,
           ]),
           MarkerLayer(markers: [
@@ -184,7 +186,7 @@ class TrackMap extends StatelessWidget {
                   child: const _Labelled(label: 'YOU', color: Color(0xFF5DA3FF), size: 16,
                       child: _Dot(color: Color(0xFF2F80ED), size: 16))),
             if (latest != null && track.latest != null)
-              Marker(point: latest, width: 24, height: 24, child: _Dot(color: phaseColor(track.latest!.phase), size: 22)),
+              Marker(point: latest, width: 24, height: 24, child: _Dot(color: phaseColor(vx, track.latest!.phase), size: 22)),
           ]),
         ],
       ),
@@ -242,7 +244,8 @@ class TrackPainter extends CustomPainter {
 
   /// This device's position, if "Use my location" is on.
   final EastNorth? me;
-  TrackPainter(this.track, {this.me});
+  final VxTheme theme;
+  TrackPainter(this.track, {this.me, this.theme = VxTheme.dark});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -259,10 +262,10 @@ class TrackPainter extends CustomPainter {
     final ringPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
-      ..color = const Color(0xFF3A3A3A);
+      ..color = theme.outline;
     for (final r in rings) {
       canvas.drawPath(_ring(center, r * pxPerM), ringPaint);
-      _label(canvas, ringLabel(r), center + Offset(4, -r * pxPerM - 20), VxColors.textDim, 15);
+      _label(canvas, ringLabel(r), center + Offset(4, -r * pxPerM - 20), theme.secondary, 15);
     }
 
     // North arrow, top-right.
@@ -272,14 +275,15 @@ class TrackPainter extends CustomPainter {
       ..lineTo(n.dx - 10, n.dy + 6)
       ..lineTo(n.dx + 10, n.dy + 6)
       ..close();
-    canvas.drawPath(arrow, Paint()..color = VxColors.text);
-    _label(canvas, 'N', n + const Offset(-6, 8), VxColors.text, 18);
+    canvas.drawPath(arrow, Paint()..color = theme.text);
+    _label(canvas, 'N', n + const Offset(-6, 8), theme.text, 18);
 
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
-      ..color = VxColors.accent;
+      ..color = theme.accent;
+    // The GPS-gap dashes mean "no GPS here": fixed amber in every theme, as on the map.
     final dashed = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
@@ -295,8 +299,8 @@ class TrackPainter extends CustomPainter {
 
     // Pad marker.
     final pad = Rect.fromCenter(center: center, width: 16, height: 16);
-    canvas.drawRect(pad, Paint()..color = VxColors.text);
-    _label(canvas, 'PAD', center + const Offset(12, 4), VxColors.text, 15);
+    canvas.drawRect(pad, Paint()..color = theme.text);
+    _label(canvas, 'PAD', center + const Offset(12, 4), theme.text, 15);
 
     // The viewer, as a blue dot.
     if (me != null && me!.distanceM < 10000) {
@@ -315,7 +319,7 @@ class TrackPainter extends CustomPainter {
     // Rocket's latest position, coloured by phase.
     final last = track.latestPos;
     if (last != null && track.latest != null) {
-      final c = phaseColor(track.latest!.phase);
+      final c = phaseColor(theme, track.latest!.phase);
       canvas.drawCircle(toPx(last), 11, Paint()..color = c);
       canvas.drawCircle(
           toPx(last),

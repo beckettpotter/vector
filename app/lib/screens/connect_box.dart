@@ -47,19 +47,24 @@ class _ConnectBoxState extends State<ConnectBox> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final vx = context.vx;
     return ListenableBuilder(
       listenable: widget.link,
       builder: (context, _) {
         final link = widget.link;
         final m = link.monitor;
         final active = link.isActive;
+        // Connected and reconnecting are link status, so they keep the fixed safety colours.
         final stateColor = switch (link.connection) {
           LinkConnection.connected => VxColors.ok,
           LinkConnection.retrying => VxColors.warning,
-          _ => VxColors.textDim,
+          _ => null,
         };
+        final stateText = link.connection == LinkConnection.retrying && m.frameCount > 0
+            ? 'Connection dropped, reconnecting...'
+            : connectionLabel(link.connection);
         return Card(
-          color: VxColors.surface,
+          color: vx.surface,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -90,7 +95,7 @@ class _ConnectBoxState extends State<ConnectBox> {
                 Text(
                   'Simulator: a practice flight from this computer. Ground node: the real receiver at the '
                   'field (join its Wi-Fi first; phones may warn "no internet", that is expected).',
-                  style: text.bodyMedium?.copyWith(color: VxColors.textDim),
+                  style: text.bodyMedium?.copyWith(color: vx.secondary),
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
@@ -98,27 +103,27 @@ class _ConnectBoxState extends State<ConnectBox> {
                   onPressed: _toggle,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(56),
-                    backgroundColor: active ? VxColors.danger : VxColors.accent,
+                    backgroundColor: active ? vx.danger : vx.accent,
+                    foregroundColor: vx.onAccent,
                   ),
                   child: Text(active ? 'Disconnect' : 'Connect'),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                    link.connection == LinkConnection.retrying && m.frameCount > 0
-                        ? 'Connection dropped, reconnecting...'
-                        : connectionLabel(link.connection),
-                    style: text.bodyLarge?.copyWith(color: stateColor)),
+                if (stateColor != null)
+                  AlertBadge(stateText, color: stateColor)
+                else
+                  Text(stateText, style: text.bodyLarge?.copyWith(color: vx.secondary)),
                 if (link.connection == LinkConnection.retrying && link.lastError != null)
-                  Text(_hint(link.address), style: text.bodyMedium?.copyWith(color: VxColors.textDim)),
+                  Text(_hint(link.address), style: text.bodyMedium?.copyWith(color: vx.secondary)),
                 if (link.connection == LinkConnection.connected && m.frameCount == 0)
-                  Text('Connected, but no packets yet. Is the tracker powered on?',
-                      style: text.bodyMedium?.copyWith(color: VxColors.warning)),
+                  AlertBadge('Connected, but no packets yet. Is the tracker powered on?',
+                      color: VxColors.warning, style: text.bodyMedium),
                 const SizedBox(height: 4),
-                _line(text, 'Link', statusLabel(m.status)),
-                _line(text, 'Frames received', '${m.frameCount}'),
-                _line(text, 'Rejected', '${m.rejectedCount}'),
-                _line(text, 'Lost packets', '${m.lostCount}'),
-                _line(text, 'Since last frame', formatAge(m.sinceLastMs)),
+                _line(text, vx, 'Link', statusLabel(m.status)),
+                _line(text, vx, 'Frames received', '${m.frameCount}'),
+                _line(text, vx, 'Rejected', '${m.rejectedCount}'),
+                _line(text, vx, 'Lost packets', '${m.lostCount}'),
+                _line(text, vx, 'Since last frame', formatAge(m.sinceLastMs)),
               ],
             ),
           ),
@@ -131,10 +136,10 @@ class _ConnectBoxState extends State<ConnectBox> {
       ? 'Is the simulator running? Start it with: python sim/simulate.py --speed 10'
       : 'Is this device on the ground node\'s Wi-Fi, and is the ground node powered on?';
 
-  Widget _line(TextTheme text, String label, String value) => Padding(
+  Widget _line(TextTheme text, VxTheme vx, String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [
-          Expanded(child: Text(label, style: text.bodyMedium?.copyWith(color: VxColors.textDim))),
+          Expanded(child: Text(label, style: text.bodyMedium?.copyWith(color: vx.secondary))),
           Text(value, style: text.bodyMedium),
         ]),
       );

@@ -11,13 +11,13 @@ import 'projection_widgets.dart';
 
 String phaseWord(Phase p) => p.name.toUpperCase();
 
-Color phaseColor(Phase p) => switch (p) {
-      Phase.pad => VxColors.textDim,
-      Phase.boost => VxColors.danger,
-      Phase.coast => VxColors.warning,
-      Phase.apogee => VxColors.accent,
-      Phase.descent => VxColors.ok,
-      Phase.landed => VxColors.text,
+Color phaseColor(VxTheme t, Phase p) => switch (p) {
+      Phase.pad => t.dim,
+      Phase.boost => t.danger,
+      Phase.coast => t.warning,
+      Phase.apogee => t.accent,
+      Phase.descent => t.ok,
+      Phase.landed => t.text,
     };
 
 /// After this long without a packet the banner can be dismissed (or hides by
@@ -96,10 +96,11 @@ class HudPanel extends StatelessWidget {
         final frame = link.monitor.latest;
         if (frame == null) {
           final text = Theme.of(context).textTheme;
+          final vx = context.vx;
           return Padding(
             padding: const EdgeInsets.all(24),
             child: Column(children: [
-              const Icon(Icons.rocket_launch, size: 72, color: VxColors.accent),
+              Icon(Icons.rocket_launch, size: 72, color: vx.accent),
               const SizedBox(height: 12),
               Text('Waiting for a rocket', style: text.headlineMedium),
               const SizedBox(height: 12),
@@ -107,7 +108,7 @@ class HudPanel extends StatelessWidget {
                 '1. At the field, join the ground node\'s Wi-Fi. To practise, run the simulator.\n'
                 '2. Pick Ground node or Simulator in the Connection box.\n'
                 '3. Press Connect. Live numbers appear here within a second of each packet.',
-                style: text.bodyLarge?.copyWith(color: VxColors.textDim),
+                style: text.bodyLarge?.copyWith(color: vx.secondary),
               ),
             ]),
           );
@@ -126,26 +127,26 @@ class HudPanel extends StatelessWidget {
           _Tile(label: 'ALTITUDE (above pad)', value: alt(p.baroAltM), sub: altSmall(p.baroAltM), old: old),
           _Tile(label: 'MAX ALTITUDE', value: alt(link.maxAltM), sub: altSmall(link.maxAltM), old: old),
           _Tile(label: 'VERTICAL SPEED', value: '${p.vspeedMs.toStringAsFixed(1)} m/s', old: old),
-          _Tile(label: 'PHASE', value: phaseWord(p.phase), color: phaseColor(p.phase), old: old),
+          _Tile(label: 'PHASE', value: phaseWord(p.phase), borderColor: phaseColor(context.vx, p.phase), old: old),
           _Tile(
             label: 'GPS',
             value: noFix ? 'NO GPS FIX' : '$fixWord fix',
             sub: '${p.sats} satellites',
-            color: noFix ? VxColors.warning : null,
+            alertColor: noFix ? VxColors.warning : null,
             old: old,
           ),
           _Tile(
             label: 'BATTERY',
             value: '${p.batteryV.toStringAsFixed(2)} V',
             sub: p.lowBattery ? 'LOW BATTERY' : null,
-            color: p.lowBattery ? VxColors.warning : null,
+            alertColor: p.lowBattery ? VxColors.warning : null,
             old: old,
           ),
           _Tile(label: 'SIGNAL', value: '${frame.rssiDbm} dBm', sub: 'SNR ${frame.snrDb} dB', old: old),
           _Tile(
             label: 'SINCE LAST PACKET',
             value: formatAge(link.monitor.sinceLastMs),
-            color: switch (status) {
+            alertColor: switch (status) {
               LinkStatus.stale => VxColors.warning,
               LinkStatus.lost => VxColors.danger,
               _ => null,
@@ -178,30 +179,42 @@ class HudPanel extends StatelessWidget {
   }
 }
 
+/// One HUD number. Old ("last known") and alert tiles use the fixed safety
+/// look (dark panel, amber or red) so they read the same in every theme; the big
+/// live numbers use the theme's main text colour.
 class _Tile extends StatelessWidget {
   final String label;
   final String value;
   final String? sub;
-  final Color? color;
+
+  /// A fixed safety colour (NO GPS FIX, LOW BATTERY, stale or lost link).
+  final Color? alertColor;
+
+  /// A theme colour for the border (the phase).
+  final Color? borderColor;
   final bool old;
-  const _Tile({required this.label, required this.value, this.sub, this.color, this.old = false});
+  const _Tile({required this.label, required this.value, this.sub, this.alertColor, this.borderColor, this.old = false});
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final valueColor = old ? VxColors.textDim : (color ?? VxColors.text);
+    final vx = context.vx;
+    final fixed = old || alertColor != null;
+    final valueColor = old ? VxColors.staleText : (alertColor ?? vx.text);
+    final subColor = old ? VxColors.staleText : (alertColor ?? vx.secondary);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: VxColors.surface,
+        color: fixed ? VxColors.alertSurface : vx.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: old ? VxColors.warning : const Color(0xFF2A2A2A), width: 2),
+        border: Border.all(color: old ? VxColors.warning : (alertColor ?? borderColor ?? vx.outline), width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Expanded(child: Text(label, style: text.bodyMedium?.copyWith(color: VxColors.textDim))),
+            Expanded(
+                child: Text(label, style: text.bodyMedium?.copyWith(color: fixed ? VxColors.staleText : vx.secondary))),
             if (old)
               Text('last known', style: text.bodyMedium?.copyWith(color: VxColors.warning)),
           ]),
@@ -211,8 +224,7 @@ class _Tile extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(value, style: text.displayMedium?.copyWith(color: valueColor)),
           ),
-          if (sub != null)
-            Text(sub!, style: text.bodyLarge?.copyWith(color: old ? VxColors.textDim : (color ?? VxColors.textDim))),
+          if (sub != null) Text(sub!, style: text.bodyLarge?.copyWith(color: subColor)),
         ],
       ),
     );

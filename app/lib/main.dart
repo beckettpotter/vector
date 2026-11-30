@@ -15,11 +15,16 @@ class VectorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Vector',
-      debugShowCheckedModeBanner: false,
-      theme: buildVectorTheme(),
-      home: HomeScreen(services: services),
+    // Rebuilt when the theme setting changes, so the whole app switches at once.
+    return ListenableBuilder(
+      listenable: services.settings,
+      builder: (context, _) => MaterialApp(
+        title: 'Vector',
+        debugShowCheckedModeBanner: false,
+        theme: buildVectorTheme(services.themes.byId(services.settings.themeId)),
+        themeAnimationDuration: Duration.zero,
+        home: HomeScreen(services: services),
+      ),
     );
   }
 }
