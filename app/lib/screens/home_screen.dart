@@ -46,13 +46,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _replay(FlightRecord record, List<GroundFrame> frames) async {
     if (frames.isEmpty) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    setState(() => _tab = 1);
-    await widget.services.link.useSource(ReplayLink(frames,
+    await _play(ReplayLink(frames,
         name: record.meta.name,
         speed: 5,
         projection: record.meta.projection,
         projectionOffsetS: record.meta.projectionOffsetS));
+  }
+
+  /// A replay or a Dev tools simulation: back to the HUD and play it.
+  Future<void> _play(ReplayLink source) async {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() => _tab = 1);
+    await widget.services.link.useSource(source);
   }
 
   late final DetailActions _actions = DetailActions((context, record, frames) => [
@@ -117,7 +122,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     location: s.location,
                     projections: s.projections,
                     maps: s.maps,
-                    themes: s.themes),
+                    themes: s.themes,
+                    onPlay: _play),
                 2 => TrackView(link: link, location: s.location, maps: s.maps, settings: s.settings),
                 3 => RecoveryView(link: link, settings: s.settings, location: s.location),
                 4 => HistoryView(

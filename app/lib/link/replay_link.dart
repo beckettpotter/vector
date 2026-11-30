@@ -15,7 +15,12 @@ class ReplayLink extends ChangeNotifier implements FrameSource {
   /// The prediction saved with the flight, so Replay compares against it.
   final Projection? projection;
   final double projectionOffsetS;
-  ReplayLink(this.recorded, {required this.name, this.speed = 1, this.projection, this.projectionOffsetS = 0});
+
+  /// A made-up flight from Dev tools, shown as SIMULATION. Like a replay it is
+  /// never recorded.
+  final bool simulated;
+  ReplayLink(this.recorded,
+      {required this.name, this.speed = 1, this.projection, this.projectionOffsetS = 0, this.simulated = false});
 
   static const List<double> speeds = [1, 5, 10];
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../link/link_controller.dart';
 import '../link/link_monitor.dart';
+import '../link/replay_link.dart';
 import '../location.dart';
 import '../maps/maps.dart';
 import '../openrocket/projection_store.dart';
@@ -11,6 +12,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../theme_catalog.dart';
 import '../time_display.dart';
+import 'dev_tools_screen.dart';
 import 'map_pack_screen.dart';
 import 'projection_widgets.dart';
 
@@ -22,6 +24,9 @@ class PreflightView extends StatelessWidget {
   final Projections? projections;
   final Maps? maps;
   final ThemeCatalog? themes;
+
+  /// Plays a Dev tools simulation; the Dev tools entry is hidden without it.
+  final Future<void> Function(ReplayLink source)? onPlay;
   const PreflightView(
       {super.key,
       required this.link,
@@ -30,7 +35,8 @@ class PreflightView extends StatelessWidget {
       this.location,
       this.projections,
       this.maps,
-      this.themes});
+      this.themes,
+      this.onPlay});
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +139,19 @@ class PreflightView extends StatelessWidget {
               value: settings.autoHideWarning,
               onChanged: (v) => settings.autoHideWarning = v,
             ),
+            if (onPlay != null) ...[
+              const SizedBox(height: 24),
+              Text('Dev tools', style: text.headlineMedium),
+              ListTile(
+                key: const Key('openDevTools'),
+                title: Text('Start a simulated flight', style: text.titleLarge),
+                subtitle: Text('Practice without a rocket: the sample flight, or your own OpenRocket CSV.',
+                    style: text.bodyMedium?.copyWith(color: vx.secondary)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => DevToolsScreen(projections: projections, onPlay: onPlay!))),
+              ),
+            ],
           ],
         );
       },
