@@ -6,3 +6,8 @@ last_check.txt
 .pio/
 bundles/
 .backups/
+
+# Hardware: only the encrypted archive belongs in git
+Vector/
+hardware/*.kicad_*
+hardware/*.lck
